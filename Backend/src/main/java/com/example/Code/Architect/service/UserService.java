@@ -59,6 +59,8 @@ public class UserService {
     private final String frontendUrl;
     private final CredentialEncryptionService encryption;
     private final TotpService totp;
+    // Off by default: new accounts can sign in right away (no email verification step).
+    private final boolean verificationRequired;
 
     private static final long CHALLENGE_TTL_MS = 5 * 60_000L;
     private static final int MAX_FAILURES = 5;
@@ -74,7 +76,10 @@ public class UserService {
             MailService mailService,
             @Value("${codearchitect.frontend-url:http://localhost:5173}") String frontendUrl,
             CredentialEncryptionService encryption,
-            TotpService totp) {
+            TotpService totp,
+            @Value("${codearchitect.auth.email-verification-required:false}") boolean verificationRequired) {
+
+        this.verificationRequired = verificationRequired;
 
         this.encryption = encryption;
         this.totp = totp;
@@ -102,7 +107,7 @@ public class UserService {
             User user = existing.get();
             // Re-registering an unverified address resends the link instead of failing,
             // so a typo'd first attempt or a lost email is recoverable.
-            if (!user.isEmailVerified()) {
+            if (verificationRequired && !user.isEmailVerified()) {
                 // Latest registrant's details win; earlier links are invalidated by sendVerification,
                 // and the new link only reaches the mailbox owner.
                 user.setName(request.getName().trim());
@@ -119,13 +124,20 @@ public class UserService {
         user.setName(request.getName().trim());
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setEmailVerified(false);
+        user.setEmailVerified(!verificationRequired);
         user.setPasswordChangedAt(Instant.now());
 
         userRepository.save(user);
+        if (!verificationRequired) {
+            return "Registration successful. You can now sign in.";
+        }
         sendVerification(user, false);
 
         return "Registration successful. Check your inbox to verify your email.";
+    }
+
+    public boolean isVerificationRequired() {
+        return verificationRequired;
     }
 
     /** Returns a JWT string, or {twoFactorRequired, challengeToken} when 2FA is on. */
@@ -143,7 +155,7 @@ public class UserService {
         }
         failures.remove(email);
 
-        if (!user.isEmailVerified()) {
+        if (verificationRequired && !user.isEmailVerified()) {
             // Reason string is matched by GlobalExceptionHandler to set the error code.
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, EMAIL_NOT_VERIFIED
                     + ":Please verify your email address before signing in.");

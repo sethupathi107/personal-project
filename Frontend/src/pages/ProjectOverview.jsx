@@ -14,7 +14,8 @@ import {
   Loader2,
   CheckCircle2,
   Globe,
-  FileCode2
+  FileCode2,
+  LayoutTemplate
 } from "lucide-react";
 
 import { getProjectStatusLabel } from "../constants/projectStatus";
@@ -23,6 +24,7 @@ import { useApp } from "../context/AppContext";
 import { projectApi, credentialApi } from "../services/api";
 import PushDeployButton, { GitVercelIcon } from "../components/PushDeploy";
 import SharePanel from "../components/SharePanel";
+import SaveTemplateDialog from "../components/SaveTemplateDialog";
 
 export default function ProjectOverview() {
   const { id } = useParams();
@@ -45,6 +47,7 @@ export default function ProjectOverview() {
 
 
   const [downloading, setDownloading] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState(false);
   const [fileCount, setFileCount] = useState(0);
 
   useEffect(() => {
@@ -379,6 +382,16 @@ export default function ProjectOverview() {
               <Code2 size={15} />
               Open Code Workspace
             </Link>
+            <button
+              type="button"
+              className="button secondary"
+              onClick={() => setSavingTemplate(true)}
+              disabled={fileCount === 0}
+              title={fileCount === 0 ? "Generate files before saving a template" : "Save this project as a reusable template"}
+            >
+              <LayoutTemplate size={15} />
+              Save as template
+            </button>
           </div>
         </section>
 
@@ -576,6 +589,10 @@ export default function ProjectOverview() {
 
         <SharePanel project={project} />
       </div>
+
+      {savingTemplate && (
+        <SaveTemplateDialog project={project} onClose={() => setSavingTemplate(false)} />
+      )}
     </>
   );
 }

@@ -32,6 +32,17 @@ const RUNTIME = String.raw`
     el.style.display = "block";
     el.textContent = msg;
   }
+  // The iframe has an opaque origin: real storage throws, so give apps in-memory storage.
+  function memoryStorage() {
+    var d = {};
+    return { getItem: function (k) { return k in d ? d[k] : null; }, setItem: function (k, v) { d[k] = String(v); },
+      removeItem: function (k) { delete d[k]; }, clear: function () { d = {}; }, key: function (i) { return Object.keys(d)[i] || null; },
+      get length() { return Object.keys(d).length; } };
+  }
+  ["localStorage", "sessionStorage"].forEach(function (name) {
+    try { window[name].getItem("x"); } catch (e) { Object.defineProperty(window, name, { value: memoryStorage(), configurable: true }); }
+  });
+  var missing = [];
   window.addEventListener("error", function (e) { show(String(e.message || e.error)); });
   window.addEventListener("unhandledrejection", function (e) { show(String(e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
 
@@ -45,13 +56,39 @@ const RUNTIME = String.raw`
     for (var i = 0; i < EXT.length; i++) if (files[target + EXT[i]] !== undefined) return target + EXT[i];
     return null;
   }
-  var REACT = "https://esm.sh/react@18.3.1", DOM = "https://esm.sh/react-dom@18.3.1";
+  // Use the versions the project's package.json declares.
+  var pkg = {};
+  try { pkg = JSON.parse(files[(root ? root + "/" : "") + "package.json"] || "{}"); } catch (e) {}
+  var deps = Object.assign({}, pkg.devDependencies, pkg.dependencies);
+  function version(name) {
+    var m = String(deps[name] || "").match(/\d+(\.\d+){0,2}/);
+    return m ? "@" + m[0] : "";
+  }
+  var REACT = "https://esm.sh/react" + (version("react") || "@18.3.1"), DOM = "https://esm.sh/react-dom" + (version("react-dom") || "@18.3.1");
   var imports = {
     "react": REACT, "react/jsx-runtime": REACT + "/jsx-runtime", "react/jsx-dev-runtime": REACT + "/jsx-dev-runtime",
     "react-dom": DOM, "react-dom/client": DOM + "/client"
   };
   function bare(spec) {
-    if (!imports[spec]) imports[spec] = "https://esm.sh/" + spec + "?external=react,react-dom";
+    if (imports[spec]) return spec;
+    var seg = spec.split("/"), name = spec.charAt(0) === "@" ? seg.slice(0, 2).join("/") : seg[0];
+    var url = "https://esm.sh/" + name + version(name) + spec.slice(name.length);
+    if (/\.css$/i.test(spec)) {
+      // CSS from packages: load as a stylesheet, import as an empty module.
+      var link = document.createElement("link"); link.rel = "stylesheet"; link.href = url; document.head.appendChild(link);
+      imports[spec] = "data:text/javascript,export default {}";
+      return spec;
+    }
+    url += "?external=react,react-dom";
+    if (name === "react-router-dom" || name === "react-router") {
+      // about:srcdoc has no usable URL or history, so browser routers render nothing. Swap in memory routers.
+      imports[spec] = URL.createObjectURL(new Blob([
+        "export * from " + JSON.stringify(url) + ";\n" +
+        "export { MemoryRouter as BrowserRouter, MemoryRouter as HashRouter, createMemoryRouter as createBrowserRouter, createMemoryRouter as createHashRouter } from " + JSON.stringify(url) + ";"
+      ], { type: "text/javascript" }));
+    } else {
+      imports[spec] = url;
+    }
     return spec;
   }
   function moduleFor(path) {
@@ -70,6 +107,7 @@ const RUNTIME = String.raw`
       if (/^(https?:|data:|blob:)/.test(spec)) return m;
       if (spec.charAt(0) === "." || spec.charAt(0) === "/") {
         var hit = resolve(path, spec);
+        if (!hit) missing.push(spec + "  (imported by " + path + ")");
         return hit ? pre + q + "@app/" + hit + q : pre + q + "data:text/javascript,export default {}" + q;
       }
       return pre + q + bare(spec) + q;
@@ -86,6 +124,7 @@ const RUNTIME = String.raw`
       js.replace(/["']@app\/([^"']+)["']/g, function (m, dep) { if (done[dep] === undefined) queue.push(dep); return m; });
     }
     Object.keys(done).forEach(function (p) { imports["@app/" + p] = done[p]; });
+    if (missing.length) show("Missing project files — the app may not render until they exist:\n" + missing.join("\n"));
     var map = document.createElement("script");
     map.type = "importmap";
     map.textContent = JSON.stringify({ imports: imports });

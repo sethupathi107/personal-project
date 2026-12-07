@@ -3,7 +3,7 @@ import React from "react";
 import { NavLink, Link } from "react-router-dom";
 import {
   Code2, LayoutDashboard, Plus, FolderKanban,
-  Github, Triangle, Settings, Sparkles
+  Github, Triangle, Settings, Sparkles, Users, LayoutTemplate, History, Server
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 
@@ -11,8 +11,12 @@ const items = [
   ["Dashboard", "/dashboard", LayoutDashboard],
   ["Create Project", "/create-project", Plus],
   ["My Projects", "/projects", FolderKanban],
+  ["Shared Projects", "/shared-projects", Users],
+  ["Use Template", "/templates", LayoutTemplate],
   ["GitHub Integration", "/github", Github],
   ["Vercel Deployment", "/vercel", Triangle],
+  ["Backend Integration", "/backend-integration", Server],
+  ["Deployment History", "/deployments", History],
   ["Settings", "/settings", Settings]
 ];
 

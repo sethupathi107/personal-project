@@ -26,7 +26,8 @@ public class UserCredentialsController {
                 credentialsService.saveCredentials(
                         request.geminiKey(),
                         request.githubToken(),
-                        request.vercelToken()
+                        request.vercelToken(),
+                        request.renderApiKey()
                 );
 
         return ResponseEntity.ok(status);
@@ -42,6 +43,7 @@ public class UserCredentialsController {
     public record CredentialRequest(
             String geminiKey,
             String githubToken,
-            String vercelToken
+            String vercelToken,
+            String renderApiKey
     ) {}
 }

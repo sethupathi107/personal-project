@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -58,6 +58,28 @@ export default function CreateProject() {
     "Spring Boot",
     "MySQL"
   ]);
+  const location = useLocation();
+
+  // Templates prefill the manual flow; the user reviews every step before generating.
+  function applyTemplate(template) {
+    setName(template.name);
+    setDescription(template.description);
+    setFeatures(template.features);
+    setType(template.type);
+    setArchitecture(template.architecture);
+    setStack(template.stack);
+    setStep(0);
+    setCreationMode("manual");
+    notify(`${template.name} template loaded. Review and adjust before generating.`, "success");
+  }
+
+  // Use Template page hands a template over in the route state.
+  useEffect(() => {
+    if (location.state?.template) {
+      applyTemplate(location.state.template);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.state]);
   const [loading, setLoading] = useState(false);
   const [createdId, setCreatedId] = useState("");
   const [generationProgress, setGenerationProgress] = useState({
@@ -536,20 +558,7 @@ ${question}`;
       )}
 
       {!creationMode && (
-        <StartOptions
-          onTemplate={template => {
-            // Templates prefill the manual flow; the user reviews every step before generating.
-            setName(template.name);
-            setDescription(template.description);
-            setFeatures(template.features);
-            setType(template.type);
-            setArchitecture(template.architecture);
-            setStack(template.stack);
-            setStep(0);
-            setCreationMode("manual");
-            notify(`${template.name} template loaded. Review and adjust before generating.`, "success");
-          }}
-        />
+        <StartOptions onTemplate={applyTemplate} />
       )}
 
       {creationMode === "prompt" && !promptAnalyzed && (

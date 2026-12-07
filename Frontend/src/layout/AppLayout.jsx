@@ -2,7 +2,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
-  Search,
   Bell,
   ChevronDown,
   LogOut,
@@ -15,6 +14,7 @@ import {
 } from "lucide-react";
 
 import Sidebar from "./Sidebar";
+import GlobalSearch from "../components/GlobalSearch";
 import { LimitNotice } from "../components/AiLimitDialog";
 import { useApp } from "../context/AppContext";
 import { notificationApi } from "../services/api";
@@ -153,11 +153,7 @@ export default function AppLayout({ children }) {
             </b>
           </div>
 
-          <div className="top-search">
-            <Search size={15} />
-            <input placeholder="Search projects, templates, or features…" />
-            <kbd>Ctrl K</kbd>
-          </div>
+          <GlobalSearch />
 
           <div className="top-actions">
 

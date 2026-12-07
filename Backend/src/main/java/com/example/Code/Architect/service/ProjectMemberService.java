@@ -36,7 +36,9 @@ public class ProjectMemberService {
     private final UserRepository userRepository;
     private final CurrentUserProvider currentUserProvider;
     private final MailService mailService;
+    private final NotificationService notificationService;
     private final String frontendUrl;
+    private final boolean emailVerificationRequired;
 
     public ProjectMemberService(
             ProjectRepository projectRepository,
@@ -44,13 +46,17 @@ public class ProjectMemberService {
             UserRepository userRepository,
             CurrentUserProvider currentUserProvider,
             MailService mailService,
-            @Value("${codearchitect.frontend-url:http://localhost:5173}") String frontendUrl) {
+            NotificationService notificationService,
+            @Value("${codearchitect.frontend-url:http://localhost:5173}") String frontendUrl,
+            @Value("${codearchitect.auth.email-verification-required:false}") boolean emailVerificationRequired) {
         this.projectRepository = projectRepository;
         this.memberRepository = memberRepository;
         this.userRepository = userRepository;
         this.currentUserProvider = currentUserProvider;
         this.mailService = mailService;
+        this.notificationService = notificationService;
         this.frontendUrl = frontendUrl.replaceAll("/+$", "");
+        this.emailVerificationRequired = emailVerificationRequired;
     }
 
     @Transactional(readOnly = true)
@@ -76,9 +82,9 @@ public class ProjectMemberService {
 
         // Same message for unknown and unverified users: don't reveal who has an account.
         User invitee = userRepository.findByEmail(email == null ? "" : email.trim().toLowerCase())
-                .filter(User::isEmailVerified)
+                .filter(user -> !emailVerificationRequired || user.isEmailVerified())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "No verified Code Architect account uses that email. Ask them to sign up first."));
+                        "No Code Architect account uses that email. Ask them to sign up first."));
 
         if (invitee.getId().equals(project.getUserId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You already own this project.");
@@ -96,8 +102,17 @@ public class ProjectMemberService {
             member.setProjectId(projectId);
             member.setUserId(invitee.getId());
         }
+        String previousRole = member.getRole();
         member.setRole(normalizedRole);
         memberRepository.save(member);
+
+        if (isNew) {
+            notifySafely(invitee.getId(), projectId, "Project shared with you",
+                    "You now have " + normalizedRole.toLowerCase() + " access to \"" + project.getName() + "\".");
+        } else if (!normalizedRole.equals(previousRole)) {
+            notifySafely(invitee.getId(), projectId, "Project access changed",
+                    "Your access to \"" + project.getName() + "\" is now " + normalizedRole.toLowerCase() + ".");
+        }
 
         if (isNew) {
             String inviter = userRepository.findById(project.getUserId()).map(User::getName).orElse("A teammate");
@@ -115,10 +130,15 @@ public class ProjectMemberService {
 
     @Transactional
     public List<Map<String, Object>> changeRole(Long projectId, Long userId, String role) {
-        requireOwner(projectId);
+        Project project = requireOwner(projectId);
         ProjectMember member = memberRepository.findByProjectIdAndUserId(projectId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Collaborator not found"));
-        member.setRole(validateRole(role));
+        String newRole = validateRole(role);
+        if (!newRole.equals(member.getRole())) {
+            notifySafely(userId, projectId, "Project access changed",
+                    "Your access to \"" + project.getName() + "\" is now " + newRole.toLowerCase() + ".");
+        }
+        member.setRole(newRole);
         memberRepository.save(member);
         return list(projectId);
     }
@@ -132,7 +152,26 @@ public class ProjectMemberService {
         if (!me.equals(project.getUserId()) && !me.equals(userId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the project owner can remove collaborators.");
         }
-        memberRepository.findByProjectIdAndUserId(projectId, userId).ifPresent(memberRepository::delete);
+        memberRepository.findByProjectIdAndUserId(projectId, userId).ifPresent(member -> {
+            memberRepository.delete(member);
+            if (me.equals(userId)) {
+                String who = userRepository.findById(me).map(User::getName).orElse("A collaborator");
+                notifySafely(project.getUserId(), projectId, "Collaborator left",
+                        who + " left \"" + project.getName() + "\".");
+            } else {
+                notifySafely(userId, projectId, "Removed from project",
+                        "You no longer have access to \"" + project.getName() + "\".");
+            }
+        });
+    }
+
+    // Sharing must not fail because a notification could not be written.
+    private void notifySafely(Long recipientId, Long projectId, String title, String message) {
+        try {
+            notificationService.notifyUser(recipientId, projectId, title, message);
+        } catch (RuntimeException ignored) {
+            // best effort
+        }
     }
 
     private Project requireOwner(Long projectId) {

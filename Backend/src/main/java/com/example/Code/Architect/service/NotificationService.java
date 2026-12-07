@@ -36,24 +36,33 @@ public class NotificationService {
 
         Long userId = currentUserProvider.getCurrentUserId();
 
-        String projectName = null;
-
-        if (projectId != null) {
-            projectName = projectRepository
-                    .findReadableById(projectId, userId)
-                    .map(Project::getName)
-                    .orElse(null);
-        }
+        Project project = projectId == null ? null
+                : projectRepository.findReadableById(projectId, userId).orElse(null);
+        String projectName = project == null ? null : project.getName();
 
         notificationRepository.save(
-                new Notification(
-                        userId,
-                        projectId,
-                        projectName,
-                        title,
-                        message
-                )
-        );
+                new Notification(userId, projectId, projectName, title, message));
+
+        // A collaborator's action on a shared project is also reported to the owner.
+        if (project != null && !userId.equals(project.getUserId())) {
+            notificationRepository.save(
+                    new Notification(project.getUserId(), projectId, projectName, title, message));
+        }
+    }
+
+    /** Notifies one specific user (e.g. the invitee of a share), not the acting user. */
+    @Transactional
+    public void notifyUser(
+            Long recipientId,
+            Long projectId,
+            String title,
+            String message) {
+
+        String projectName = projectId == null ? null
+                : projectRepository.findById(projectId).map(Project::getName).orElse(null);
+
+        notificationRepository.save(
+                new Notification(recipientId, projectId, projectName, title, message));
     }
 
     @Transactional

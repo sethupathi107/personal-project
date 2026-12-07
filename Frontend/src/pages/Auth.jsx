@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Code2,
   Eye,
@@ -32,6 +32,7 @@ export default function Auth({ register = false }) {
 
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const location = useLocation();
   // Pending 2FA challenge after a correct password.
   const [challenge, setChallenge] = useState(null);
   const [providers, setProviders] = useState({ github: false, google: false });
@@ -44,7 +45,8 @@ export default function Auth({ register = false }) {
     setRegistered(false);
     // " " = show the resend box with an email input (arrived from an expired verification link).
     setPendingEmail(!register && params.get("resend") ? " " : "");
-  }, [register, params]);
+    if (!register && location.state?.email) setEmail(location.state.email);
+  }, [register, params, location.state]);
 
   async function resendVerification() {
     const target = (pendingEmail.trim() || email).trim();
@@ -77,11 +79,16 @@ export default function Auth({ register = false }) {
 
     try {
       if (register) {
-        // Accounts must verify their email before the first login.
         const result = await authApi.register({ name: name.trim(), email: email.trim(), password });
+        localStorage.setItem("ca_onboarding_registered_email", email.trim().toLowerCase());
+        if (result?.verificationRequired === false) {
+          // Email verification is off: go straight to sign in with the email filled in.
+          notify(result.message || "Account created. You can now sign in.", "success");
+          navigate("/login", { state: { email: email.trim() } });
+          return;
+        }
         setPendingEmail(email.trim());
         setRegistered(true);
-        localStorage.setItem("ca_onboarding_registered_email", email.trim().toLowerCase());
         notify(result?.message || "Account created. Check your inbox to verify your email.", "success");
         return;
       }

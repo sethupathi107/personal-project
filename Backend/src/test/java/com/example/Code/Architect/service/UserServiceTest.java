@@ -36,7 +36,7 @@ class UserServiceTest {
         JwtService jwt = new JwtService("test-secret-test-secret-test-secret-123");
         service = new UserService(users, tokens, encoder, jwt, mail, "http://localhost:5173/",
                 mock(com.example.Code.Architect.security.CredentialEncryptionService.class),
-                new com.example.Code.Architect.security.TotpService());
+                new com.example.Code.Architect.security.TotpService(), true);
         when(tokens.findTopByUserIdAndTypeOrderByCreatedAtDesc(any(), any())).thenReturn(Optional.empty());
     }
 

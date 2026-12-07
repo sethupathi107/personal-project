@@ -1,0 +1,102 @@
+/* Two-panel first-run setup dialog (markup in Dashboard.jsx). */
+.onboarding-modal.onboarding-modal-pro {
+  width: min(1040px, 100%);
+  max-height: 92vh;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 0;
+  overflow: hidden;
+  border-radius: 22px;
+  background: #fff;
+}
+
+.onboarding-brand-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 30px 28px;
+  color: #fff;
+  background: linear-gradient(160deg, #7627e9 0%, #4c1d95 100%);
+  overflow-y: auto;
+}
+
+.onboarding-brand { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.onboarding-brand-icon {
+  display: grid; place-items: center; width: 38px; height: 38px;
+  border-radius: 11px; background: rgba(255, 255, 255, .18);
+}
+.onboarding-kicker { font-size: 11px; font-weight: 800; letter-spacing: .12em; opacity: .8; }
+.onboarding-brand-copy h2 { margin: 8px 0; font-size: 28px; line-height: 1.15; color: #fff; }
+.onboarding-brand-copy h2 em { font-style: normal; color: #e9d5ff; }
+.onboarding-brand-copy p { margin: 0; opacity: .85; line-height: 1.5; }
+
+.onboarding-illustration { position: relative; height: 170px; display: grid; place-items: center; }
+.onboarding-orbit {
+  position: absolute; width: 160px; height: 160px; border-radius: 50%;
+  border: 2px dashed rgba(255, 255, 255, .35);
+}
+.onboarding-laptop {
+  display: grid; place-items: center; width: 96px; height: 76px; border-radius: 14px;
+  background: rgba(255, 255, 255, .16); box-shadow: 0 12px 30px rgba(0, 0, 0, .2);
+}
+.onboarding-float {
+  position: absolute; display: grid; place-items: center; width: 44px; height: 44px;
+  border-radius: 50%; background: #fff; color: #7627e9; box-shadow: 0 8px 20px rgba(0, 0, 0, .18);
+}
+.onboarding-float-gemini { top: 6px; left: 24%; }
+.onboarding-float-github { bottom: 8px; left: 16%; color: #111827; }
+.onboarding-float-vercel { top: 46%; right: 14%; color: #000; }
+
+.onboarding-benefits { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.onboarding-benefits li { display: flex; align-items: center; gap: 9px; font-weight: 600; }
+
+.onboarding-form-panel { display: grid; gap: 14px; padding: 28px 30px; overflow-y: auto; max-height: 92vh; }
+.onboarding-form-heading { display: flex; gap: 14px; align-items: flex-start; }
+.onboarding-form-heading h1 { margin: 4px 0; font-size: 22px; }
+.onboarding-form-heading p { margin: 0; color: #6b7280; }
+.onboarding-form-heading .onboarding-kicker { color: #7627e9; opacity: 1; }
+.onboarding-form-symbol {
+  flex: none; display: grid; place-items: center; width: 46px; height: 46px;
+  border-radius: 13px; background: #f3e8ff; color: #7627e9;
+}
+
+.onboarding-profile-row { display: flex; gap: 16px; align-items: center; }
+.onboarding-avatar-upload {
+  position: relative; flex: none; display: grid; place-items: center; width: 72px; height: 72px;
+  border-radius: 50%; background: #f3f4f6; color: #9ca3af; cursor: pointer; overflow: visible;
+}
+.onboarding-avatar-upload img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.onboarding-avatar-upload span {
+  position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center;
+  width: 24px; height: 24px; border-radius: 50%; background: #7627e9; color: #fff;
+}
+.onboarding-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.onboarding-profile-field { flex: 1; display: grid; gap: 6px; }
+.onboarding-profile-field label { font-weight: 700; }
+.onboarding-profile-field label span { color: #dc2626; }
+.onboarding-profile-field small { color: #6b7280; }
+
+.onboarding-integration-card {
+  display: grid; grid-template-columns: 1fr 1.1fr; gap: 14px; align-items: center;
+  padding: 14px; border: 1px solid #ece7f6; border-radius: 14px; background: #fcfbff;
+}
+.onboarding-integration-info { display: flex; gap: 11px; align-items: flex-start; }
+.onboarding-integration-info h3 { margin: 0 0 3px; font-size: 14px; }
+.onboarding-integration-info p { margin: 0; font-size: 12px; color: #6b7280; line-height: 1.4; }
+.onboarding-integration-icon {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px;
+  border-radius: 11px; background: #f3e8ff; color: #7627e9;
+}
+.onboarding-integration-icon.github { background: #f3f4f6; color: #111827; }
+.onboarding-integration-icon.vercel { background: #111827; color: #fff; }
+.onboarding-integration-input .onboarding-field { margin: 0; }
+.onboarding-integration-input label small { font-weight: 400; color: #9ca3af; }
+
+.onboarding-modal-pro .onboarding-skip { justify-self: center; }
+
+@media (max-width: 860px) {
+  .onboarding-modal.onboarding-modal-pro { grid-template-columns: 1fr; overflow-y: auto; }
+  .onboarding-brand-panel { display: none; }
+  .onboarding-integration-card { grid-template-columns: 1fr; }
+}

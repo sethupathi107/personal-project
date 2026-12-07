@@ -4,8 +4,14 @@ import java.util.List;
 
 public record AssistantChatResponseDTO(
         String reply,
-        List<ProposedEdit> edits
+        List<ProposedEdit> edits,
+        // Help center only: the saved conversation this reply belongs to.
+        Long conversationId
 ) {
+
+    public AssistantChatResponseDTO(String reply, List<ProposedEdit> edits) {
+        this(reply, edits, null);
+    }
 
     /**
      * A change the assistant suggests. Nothing is written to the project

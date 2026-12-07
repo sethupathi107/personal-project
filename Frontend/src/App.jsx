@@ -27,6 +27,10 @@ import Vercel from "./pages/Vercel";
 import ManageVercel from "./pages/ManageVercel";
 import Settings from "./pages/Settings";
 import Help from "./pages/Help";
+import SharedProjects from "./pages/SharedProjects";
+import UseTemplate from "./pages/UseTemplate";
+import Deployments from "./pages/Deployments";
+import BackendIntegration from "./pages/BackendIntegration";
 
 function Protected({ children }) {
   const { user } = useApp();
@@ -147,6 +151,42 @@ export default function App() {
           element={
             <Protected>
               <ManageVercel />
+            </Protected>
+          }
+        />
+
+        <Route
+          path="/shared-projects"
+          element={
+            <Protected>
+              <SharedProjects />
+            </Protected>
+          }
+        />
+
+        <Route
+          path="/templates"
+          element={
+            <Protected>
+              <UseTemplate />
+            </Protected>
+          }
+        />
+
+        <Route
+          path="/deployments"
+          element={
+            <Protected>
+              <Deployments />
+            </Protected>
+          }
+        />
+
+        <Route
+          path="/backend-integration"
+          element={
+            <Protected>
+              <BackendIntegration />
             </Protected>
           }
         />

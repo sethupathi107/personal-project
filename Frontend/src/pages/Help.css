@@ -1,0 +1,11 @@
+/* Saved Help & Support conversations */
+.help-chat-actions{display:flex;gap:2px}
+.help-reset.active{background:#f4f1fa;color:#6b22ed}
+.help-conversations{list-style:none;margin:0;padding:6px 8px;max-height:220px;overflow:auto;border-bottom:1px solid #f0ebf8}
+.help-conversations li{display:flex;align-items:center;gap:4px;border-radius:8px}
+.help-conversations li.active,.help-conversations li:hover{background:#f7f4fc}
+.help-conversation-open{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:0;background:transparent;padding:7px 8px;text-align:left;cursor:pointer;color:inherit}
+.help-conversation-open span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600}
+.help-conversation-open small{color:#8b85a0;font-size:11px}
+.help-conversation-delete{border:0;background:transparent;color:#8b85a0;padding:6px;border-radius:8px;display:grid;cursor:pointer}
+.help-conversation-delete:hover{background:#fdeef0;color:#dc2626}

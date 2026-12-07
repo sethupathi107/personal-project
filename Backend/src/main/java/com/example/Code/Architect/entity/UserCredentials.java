@@ -28,6 +28,9 @@ public class UserCredentials {
     @Column(name = "vercel_token", columnDefinition = "TEXT")
     private String vercelToken;
 
+    @Column(name = "render_api_key", columnDefinition = "TEXT")
+    private String renderApiKey;
+
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
@@ -71,6 +74,14 @@ public class UserCredentials {
 
     public void setVercelToken(String vercelToken) {
         this.vercelToken = vercelToken;
+    }
+
+    public String getRenderApiKey() {
+        return renderApiKey;
+    }
+
+    public void setRenderApiKey(String renderApiKey) {
+        this.renderApiKey = renderApiKey;
     }
 
     public LocalDateTime getUpdatedAt() {

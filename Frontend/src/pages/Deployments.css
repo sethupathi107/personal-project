@@ -1,0 +1,45 @@
+/* Deployment History + Backend Integration (shares GitHubPages.css for cards and buttons). */
+.dep-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.dep-summary-card { display: flex; align-items: center; gap: 14px; padding: 16px 18px; background: #fff; border: 1px solid var(--line); border-radius: 14px; color: var(--purple); }
+.dep-summary-card > div { flex: 1; display: grid; gap: 2px; color: #242238; }
+.dep-summary-card small, .dep-muted { color: var(--muted); }
+
+.dep-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+.dep-filters select, .dep-filters input, .dep-inline-form select, .dep-inline-form input {
+  height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: #242238;
+}
+.dep-filters label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+
+.dep-table-wrap { overflow-x: auto; }
+.dep-table { width: 100%; border-collapse: collapse; background: #fff; }
+.dep-table th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.dep-table td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.dep-table td small { display: block; color: var(--muted); max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dep-table code, .dep-details code, .dep-env-list code { background: var(--soft); padding: 2px 6px; border-radius: 6px; font-size: 12px; margin-right: 6px; }
+.dep-actions { display: flex; gap: 8px; justify-content: flex-end; white-space: nowrap; }
+.dep-platform { display: inline-flex; align-items: center; gap: 6px; }
+
+.dep-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #f1f0f5; color: #5f5b70; }
+.dep-badge.ok { background: #e7f8ee; color: #16803c; }
+.dep-badge.fail { background: #fdecec; color: #c62828; }
+.dep-badge.run { background: #fff6e0; color: #a76b00; }
+
+.dep-drawer-backdrop { position: fixed; inset: 0; background: rgba(20, 16, 40, .35); z-index: 1000; display: flex; justify-content: flex-end; }
+.dep-drawer { width: min(560px, 100%); height: 100%; overflow-y: auto; background: #fff; padding: 22px; display: grid; align-content: start; gap: 14px; }
+.dep-drawer header { display: flex; justify-content: space-between; align-items: center; }
+.dep-drawer h3 { margin: 0; }
+
+.dep-details { display: grid; grid-template-columns: 130px 1fr; gap: 8px 12px; margin: 0; }
+.dep-details dt { color: var(--muted); }
+.dep-details dd { margin: 0; word-break: break-word; }
+.dep-logs { background: #17142a; color: #e7e3ff; font: 12px/1.5 ui-monospace, monospace; padding: 12px; border-radius: 10px; max-height: 420px; overflow: auto; white-space: pre-wrap; }
+
+.dep-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.dep-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 12px; align-content: start; margin-bottom: 16px; }
+.dep-card h3 { margin: 0; }
+.dep-card p { margin: 0; }
+.dep-inline-form { display: flex; flex-wrap: wrap; gap: 10px; }
+.dep-inline-form select, .dep-inline-form input { flex: 1; min-width: 160px; }
+.dep-env-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dep-env-list li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.dep-env-list li span { flex: 1; color: var(--muted); }

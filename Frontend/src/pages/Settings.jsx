@@ -16,7 +16,8 @@ import {
   LockKeyhole,
   RefreshCw,
   Gauge,
-  KeyRound
+  KeyRound,
+  Server
 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import PasswordStrength, { passwordPolicyError } from "../components/PasswordStrength";
@@ -29,7 +30,8 @@ import { profileApi, credentialApi } from "../services/api";
 const initialCredentials = {
   geminiKey: "",
   githubToken: "",
-  vercelToken: ""
+  vercelToken: "",
+  renderApiKey: ""
 };
 
 function IntegrationCard({
@@ -113,7 +115,8 @@ export default function Settings() {
   const [connectionStatus, setConnectionStatus] = useState({
     gemini: false,
     github: false,
-    vercel: false
+    vercel: false,
+    render: false
   });
 
   const [editingIntegration, setEditingIntegration] = useState(null);
@@ -161,7 +164,8 @@ export default function Settings() {
             credentialResult?.vercelConnected ??
             credentialResult?.vercelConfigured ??
             credentialResult?.vercel
-          )
+          ),
+          render: Boolean(credentialResult?.render)
         });
       } catch (error) {
         console.error("Settings loading failed:", error);
@@ -327,7 +331,8 @@ export default function Settings() {
     const hasValue =
       (editingIntegration === "gemini" && credentials.geminiKey.trim()) ||
       (editingIntegration === "github" && credentials.githubToken.trim()) ||
-      (editingIntegration === "vercel" && credentials.vercelToken.trim());
+      (editingIntegration === "vercel" && credentials.vercelToken.trim()) ||
+      (editingIntegration === "render" && credentials.renderApiKey.trim());
 
     if (!hasValue) {
       notify("Enter a token before saving.");
@@ -348,6 +353,10 @@ export default function Settings() {
       payload.vercelToken = credentials.vercelToken.trim();
     }
 
+    if (editingIntegration === "render") {
+      payload.renderApiKey = credentials.renderApiKey.trim();
+    }
+
     try {
       setSavingCredentials(true);
 
@@ -364,7 +373,8 @@ export default function Settings() {
         ),
         vercel: Boolean(
           result?.vercelConnected ?? result?.vercelConfigured ?? result?.vercel
-        )
+        ),
+        render: Boolean(result?.render)
       });
 
       if (editingIntegration === "gemini") clearLimitNotice(["ERR_AI_QUOTA", "ERR_AI_KEY"]);
@@ -705,6 +715,33 @@ export default function Settings() {
                       {connectionStatus.vercel
                         ? "Access token securely stored"
                         : "No Vercel token configured"}
+                    </span>
+                  </div>
+                )}
+              </IntegrationCard>
+
+              <IntegrationCard
+                title="Render"
+                description="Manage Spring Boot backends hosted on Render."
+                icon={Server}
+                connected={connectionStatus.render}
+                editing={editingIntegration === "render"}
+                onEdit={() => openIntegrationEditor("render")}
+                highlighted={highlight === "render"}
+              >
+                {editingIntegration === "render" ? (
+                  renderCredentialEditor(
+                    "render",
+                    "renderApiKey",
+                    "Enter your Render API key"
+                  )
+                ) : (
+                  <div className="account-token-summary">
+                    <LockKeyhole size={15} />
+                    <span>
+                      {connectionStatus.render
+                        ? "API key securely stored"
+                        : "No Render API key configured"}
                     </span>
                   </div>
                 )}

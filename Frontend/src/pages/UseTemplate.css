@@ -1,0 +1,40 @@
+/* Use Template page + Save-as-template dialog */
+.tpl-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 16px;margin-bottom:18px}
+.tpl-search{flex:1;min-width:220px;display:flex;align-items:center;gap:8px;border:1px solid #e9e1f4;border-radius:9px;padding:0 11px;background:#fff;color:#9a90ab}
+.tpl-search input{border:0;outline:0;flex:1;padding:10px 0;font-size:13px;background:transparent}
+.tpl-toolbar select,.tpl-dialog select,.tpl-dialog input,.tpl-dialog textarea{border:1px solid #e9e1f4;border-radius:9px;padding:9px 11px;font-size:13px;background:#fff;color:#453b58;font-family:inherit}
+.tpl-source{display:flex;border:1px solid #e9e1f4;border-radius:9px;overflow:hidden}
+.tpl-source button{border:0;background:#fff;padding:9px 13px;font-size:12px;font-weight:700;color:#766b88;cursor:pointer}
+.tpl-source button.active{background:#f1e8ff;color:#7025dc}
+.tpl-state{display:flex;flex-direction:column;align-items:center;gap:8px;padding:40px;color:#857a98;text-align:center}
+.tpl-state.error{color:#b42318}
+.tpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+.tpl-card{display:flex;flex-direction:column;gap:9px;padding:18px}
+.tpl-card h3{font:800 15px Manrope;margin:0;color:#30263f}
+.tpl-card p{margin:0;font-size:13px;line-height:1.55;color:#7c718e}
+.tpl-card ul,.tpl-drawer ul{margin:0;padding-left:18px;font-size:12px;line-height:1.8;color:#6c6180}
+.tpl-card-head{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#9a90ab}
+.tpl-badge{display:inline-block;background:#eee2ff;color:#7025dc;border-radius:20px;padding:4px 9px;font-size:11px;font-weight:800}
+.tpl-chips{display:flex;flex-wrap:wrap;gap:6px}
+.tpl-chips span{border:1px solid #e8def6;border-radius:20px;padding:3px 9px;font-size:11px;color:#5e3b8d;background:#faf7ff}
+.tpl-muted{font-size:12px;color:#9a90ab;line-height:1.5}
+.tpl-card-actions,.tpl-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:auto;padding-top:6px}
+.tpl-overlay{position:fixed;inset:0;z-index:1000;background:#1f162c66;display:flex;justify-content:center;align-items:center;padding:20px}
+.tpl-dialog{width:min(460px,100%);display:flex;flex-direction:column;gap:12px;padding:20px}
+.tpl-dialog label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:#5c5170}
+.tpl-dialog header,.tpl-drawer header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.tpl-dialog h3,.tpl-drawer h3{display:flex;align-items:center;gap:8px;margin:4px 0 0;font:800 17px Manrope;color:#30263f}
+.tpl-close{border:0;background:#f5f1fa;border-radius:8px;width:30px;height:30px;display:grid;place-items:center;cursor:pointer;color:#6c6180}
+.tpl-drawer{width:min(760px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:22px}
+.tpl-drawer>p{margin:0;font-size:13px;line-height:1.6;color:#7c718e}
+.tpl-drawer h4{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:13px;color:#453b58}
+.tpl-details{display:grid;grid-template-columns:max-content 1fr;gap:5px 14px;margin:0;font-size:12px}
+.tpl-details dt{color:#9a90ab;font-weight:700}.tpl-details dd{margin:0;color:#453b58}
+.tpl-files{display:grid;grid-template-columns:minmax(180px,.8fr) 1.6fr;gap:10px;min-height:240px}
+.tpl-files ul{list-style:none;padding:0;margin:0;max-height:340px;overflow:auto;border:1px solid #eee5fa;border-radius:8px}
+.tpl-files li button{width:100%;text-align:left;border:0;background:#fff;padding:7px 10px;font:12px ui-monospace,monospace;color:#5c5170;cursor:pointer;word-break:break-all}
+.tpl-files li button.active,.tpl-files li button:hover{background:#f5efff;color:#7025dc}
+.tpl-files pre{margin:0;max-height:340px;overflow:auto;background:#1d1729;color:#e9e3f5;border-radius:8px;padding:12px;font-size:12px;line-height:1.5;white-space:pre}
+@media (max-width:640px){.tpl-files{grid-template-columns:1fr}}
+/* Save-as-template button sits next to Open Code Workspace (CSS loaded via SaveTemplateDialog) */
+.po-workspace-link{display:flex;flex-wrap:wrap;gap:10px}

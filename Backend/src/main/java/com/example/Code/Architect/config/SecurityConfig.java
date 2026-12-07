@@ -2,6 +2,7 @@
 package com.example.Code.Architect.config;
 
 import com.example.Code.Architect.security.JwtAuthenticationFilter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.http.HttpStatus;
 import org.springframework.context.annotation.Bean;
@@ -26,8 +27,22 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
-    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
+    // FRONTEND_URL plus CORS_ALLOWED_ORIGINS (comma-separated; patterns such as
+    // https://*.vercel.app allowed) so the Vercel frontend can call the Render backend.
+    private final List<String> allowedOrigins;
+
+    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
+                          @Value("${codearchitect.frontend-url:http://localhost:5173}") String frontendUrl,
+                          @Value("${codearchitect.cors.allowed-origins:}") String extraOrigins) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        List<String> origins = new java.util.ArrayList<>(List.of(
+                "http://localhost:5173", "http://127.0.0.1:5173",
+                "http://localhost:5174", "http://127.0.0.1:5174"));
+        for (String origin : (frontendUrl + "," + extraOrigins).split(",")) {
+            String trimmed = origin.trim().replaceAll("/+$", "");
+            if (!trimmed.isEmpty() && !origins.contains(trimmed)) origins.add(trimmed);
+        }
+        this.allowedOrigins = origins;
     }
 
     @Bean
@@ -50,12 +65,7 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        configuration.setAllowedOrigins(List.of(
-                "http://localhost:5173",
-                "http://127.0.0.1:5173",
-                "http://localhost:5174",
-                "http://127.0.0.1:5174"
-        ));
+        configuration.setAllowedOriginPatterns(allowedOrigins);
 
         configuration.setAllowedMethods(List.of(
                 "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"
@@ -98,7 +108,8 @@ public class SecurityConfig {
                                 "/api/auth/reset-password",
                                 "/api/auth/login/2fa",
                                 "/api/auth/oauth/**",
-                                "/error"
+                                "/error",
+                                "/actuator/health"
                         ).permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(

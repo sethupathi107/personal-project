@@ -361,7 +361,7 @@ public class AssistantService {
                 .append("- AI limits: if the Gemini quota is reached or the key is invalid, the app asks for a Gemini API key; ")
                 .append("if output is cut off it asks for a higher AI output token limit (Account Settings).\n")
                 .append("- Account: profile, change password, Gemini/GitHub/Vercel credentials (stored encrypted). ")
-                .append("Email verification is required at sign-up; Forgot password emails a 30-minute reset link.\n")
+                .append("New accounts can sign in right after sign-up (no email verification); Forgot password emails a 30-minute reset link.\n")
                 .append("- Two-factor authentication (authenticator app + recovery codes) and GitHub/Google sign-in, in Account Settings.\n")
                 .append("- Workspace: file History with diff and restore, Review diff before applying AI edits, Preview runs the frontend in the browser.\n")
                 .append("- Manage Git can open a pull request instead of pushing directly. Manage Vercel shows deployment history and build logs.\n")

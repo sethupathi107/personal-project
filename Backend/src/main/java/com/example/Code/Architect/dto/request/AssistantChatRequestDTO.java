@@ -20,7 +20,10 @@ public record AssistantChatRequestDTO(
         String activeFileContent,
 
         @Size(max = 20, message = "Conversation history is too long")
-        List<@Valid Turn> history
+        List<@Valid Turn> history,
+
+        // Help center only: the saved conversation to continue (null starts a new one).
+        Long conversationId
 ) {
 
     public record Turn(

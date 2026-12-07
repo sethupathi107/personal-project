@@ -2,11 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ChevronDown, Search, Sparkles, Send, Loader2, Rocket, Github, Triangle,
-  ShieldCheck, Gauge, BookOpen, Mail, MessageSquare, LifeBuoy, RotateCcw
+  ShieldCheck, Gauge, BookOpen, Mail, MessageSquare, LifeBuoy, Plus, Trash2, History
 } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import Markdown from "../components/Markdown";
 import { helpApi } from "../services/api";
+import "./Help.css";
 
 const CATEGORIES = [
   { id: "start", label: "Getting started", icon: Rocket },
@@ -52,7 +53,58 @@ export default function Help() {
   const [chat, setChat] = useState([]);
   const [prompt, setPrompt] = useState("");
   const [sending, setSending] = useState(false);
+  const [conversations, setConversations] = useState([]);
+  const [conversationId, setConversationId] = useState(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [loadingChat, setLoadingChat] = useState(true);
   const chatEnd = useRef(null);
+
+  const unwrap = response => response?.data ?? response;
+
+  async function loadConversations() {
+    const list = unwrap(await helpApi.conversations());
+    const items = Array.isArray(list) ? list : [];
+    setConversations(items);
+    return items;
+  }
+
+  async function openConversation(id) {
+    setLoadingChat(true);
+    try {
+      const list = unwrap(await helpApi.messages(id));
+      setChat((Array.isArray(list) ? list : []).map(({ role, content, error }) => ({ role, content, error })));
+      setConversationId(id);
+      setShowHistory(false);
+    } catch {
+      setChat([]);
+      setConversationId(null);
+    } finally {
+      setLoadingChat(false);
+    }
+  }
+
+  function newConversation() {
+    setChat([]);
+    setConversationId(null);
+    setShowHistory(false);
+  }
+
+  async function deleteConversation(id) {
+    try {
+      await helpApi.deleteConversation(id);
+      setConversations(current => current.filter(item => item.id !== id));
+      if (id === conversationId) newConversation();
+    } catch {
+      // The list is refreshed on the next load; nothing to roll back.
+    }
+  }
+
+  // Restore the most recent conversation after a reload or a new login.
+  useEffect(() => {
+    loadConversations()
+      .then(items => (items.length ? openConversation(items[0].id) : setLoadingChat(false)))
+      .catch(() => setLoadingChat(false));
+  }, []);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -71,15 +123,20 @@ export default function Help() {
   async function ask(text = prompt) {
     const message = text.trim();
     if (!message || sending) return;
-    const history = chat.filter(item => !item.error).slice(-10).map(({ role, content }) => ({ role, content }));
     setChat(current => [...current, { role: "user", content: message }]);
     setPrompt("");
     setSending(true);
     try {
-      const response = await helpApi.chat({ message, history });
-      const result = response?.data ?? response;
+      const response = await helpApi.chat({ message, conversationId });
+      const result = unwrap(response);
+      if (result?.conversationId) setConversationId(result.conversationId);
       setChat(current => [...current, { role: "assistant", content: result?.reply || "No answer received." }]);
+      loadConversations().catch(() => {});
     } catch (error) {
+      // A new conversation is saved even when the AI call fails; pick it up.
+      if (!conversationId) {
+        loadConversations().then(items => items[0] && setConversationId(items[0].id)).catch(() => {});
+      }
       setChat(current => [...current, {
         role: "assistant",
         error: true,
@@ -149,15 +206,41 @@ export default function Help() {
               <b>AI Support Assistant</b>
               <small>Answers about using Code Architect</small>
             </div>
-            {chat.length > 0 && (
-              <button type="button" className="help-reset" onClick={() => setChat([])} title="New conversation" aria-label="New conversation">
-                <RotateCcw size={15} />
-              </button>
-            )}
+            <div className="help-chat-actions">
+              {conversations.length > 0 && (
+                <button type="button" className={`help-reset ${showHistory ? "active" : ""}`} onClick={() => setShowHistory(value => !value)} title="Past conversations" aria-label="Past conversations" aria-expanded={showHistory}>
+                  <History size={15} />
+                </button>
+              )}
+              {(chat.length > 0 || conversationId) && (
+                <button type="button" className="help-reset" onClick={newConversation} title="New conversation" aria-label="New conversation">
+                  <Plus size={15} />
+                </button>
+              )}
+            </div>
           </header>
 
+          {showHistory && (
+            <ul className="help-conversations">
+              {conversations.map(item => (
+                <li key={item.id} className={item.id === conversationId ? "active" : ""}>
+                  <button type="button" className="help-conversation-open" onClick={() => openConversation(item.id)}>
+                    <span>{item.title}</span>
+                    <small>{new Date(item.updatedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</small>
+                  </button>
+                  <button type="button" className="help-conversation-delete" onClick={() => deleteConversation(item.id)} title="Delete conversation" aria-label={`Delete conversation ${item.title}`}>
+                    <Trash2 size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
           <div className="help-chat">
-            {chat.length === 0 && (
+            {loadingChat && chat.length === 0 && (
+              <div className="help-chat-welcome"><Loader2 size={18} className="spin" /><p>Loading your conversation…</p></div>
+            )}
+            {!loadingChat && chat.length === 0 && (
               <div className="help-chat-welcome">
                 <MessageSquare size={20} />
                 <p>Ask anything about projects, GitHub, Vercel or your account.</p>

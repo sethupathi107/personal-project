@@ -1,6 +1,8 @@
 
 package com.example.Code.Architect.service.impl;
 
+import com.example.Code.Architect.util.GeneratedProjectSupport;
+
 import com.example.Code.Architect.constants.ProjectStatus;
 import com.example.Code.Architect.dto.request.GitHubPushRequest;
 import com.example.Code.Architect.dto.response.GitHubPushResponse;
@@ -72,6 +74,14 @@ public class GitHubIntegrationServiceImpl
         if (files == null || files.isEmpty()) {
             throw new IllegalStateException(
                     "No generated files found for this project");
+        }
+
+        // Projects generated before the Maven Wrapper fix still push a buildable backend.
+        files = new ArrayList<>(files);
+        java.util.Map<String, String> byPath = new java.util.LinkedHashMap<>();
+        files.forEach(f -> byPath.put(f.getFilePath(), f.getFileContent()));
+        for (var extra : GeneratedProjectSupport.missingBackendFiles(byPath)) {
+            files.add(new GeneratedFile(projectId, extra.getFilePath(), extra.getFileType(), extra.getFileContent()));
         }
 
         if (!ProjectStatus.GENERATED.equals(project.getStatus())
@@ -440,7 +450,7 @@ public class GitHubIntegrationServiceImpl
             Map<String, Object> entry = new HashMap<>();
 
             entry.put("path", path);
-            entry.put("mode", "100644");
+            entry.put("mode", GeneratedProjectSupport.isExecutable(path) ? "100755" : "100644");
             entry.put("type", "blob");
             entry.put("sha", blobSha);
 

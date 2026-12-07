@@ -87,10 +87,19 @@ export const authApi = {
     `${api.defaults.baseURL}/auth/oauth/${provider}/start`
 };
 
-// Help center AI assistant (no project context).
+// Help center AI assistant (no project context). Conversations are saved per user.
 export const helpApi = {
   chat: value =>
-    api.post("/v1/help/assistant", value, { timeout: 120000 }).then(data)
+    api.post("/v1/help/assistant", value, { timeout: 600000 }).then(data),
+
+  conversations: () =>
+    api.get("/v1/help/conversations").then(data),
+
+  messages: id =>
+    api.get(`/v1/help/conversations/${id}/messages`).then(data),
+
+  deleteConversation: id =>
+    api.delete(`/v1/help/conversations/${id}`).then(data)
 };
 
 // Project APIs
@@ -105,7 +114,7 @@ export const projectApi = {
     api.post("/v1/projects", value).then(data),
 
   analyzePrompt: value =>
-    api.post("/v1/projects/analyze-prompt", value).then(data),
+    api.post("/v1/projects/analyze-prompt", value, { timeout: 600000 }).then(data),
 
   update: (id, value) =>
     api.put(`/v1/projects/${id}`, value).then(data),
@@ -176,7 +185,7 @@ export const projectApi = {
   // Workspace AI assistant. Returns { reply, edits[] }; nothing is saved
   // until an edit is applied through saveFile / createFile.
   assistantChat: (id, value) =>
-    api.post(`/v1/projects/${id}/assistant/chat`, value, { timeout: 180000 }).then(data),
+    api.post(`/v1/projects/${id}/assistant/chat`, value, { timeout: 600000 }).then(data),
 
   downloadZip: id =>
     api.get(`/v1/projects/${id}/download`, {

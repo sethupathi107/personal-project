@@ -58,6 +58,12 @@ public class Project {
     @Column(columnDefinition = "TEXT")
     private String failureMessage;
 
+    // Linked Render service (Backend Integration). All nullable.
+    private String renderServiceId;
+    private String renderServiceName;
+    private String renderServiceUrl;
+    private String renderOwnerId;
+
     private Instant createdAt = Instant.now();
 
     private Instant updatedAt = Instant.now();
@@ -284,4 +290,13 @@ public class Project {
     public void setUpdatedAt(Instant updatedAt) {
         this.updatedAt = updatedAt;
     }
+
+    public String getRenderServiceId() { return renderServiceId; }
+    public void setRenderServiceId(String renderServiceId) { this.renderServiceId = renderServiceId; }
+    public String getRenderServiceName() { return renderServiceName; }
+    public void setRenderServiceName(String renderServiceName) { this.renderServiceName = renderServiceName; }
+    public String getRenderServiceUrl() { return renderServiceUrl; }
+    public void setRenderServiceUrl(String renderServiceUrl) { this.renderServiceUrl = renderServiceUrl; }
+    public String getRenderOwnerId() { return renderOwnerId; }
+    public void setRenderOwnerId(String renderOwnerId) { this.renderOwnerId = renderOwnerId; }
 }

@@ -30,6 +30,11 @@ public class ProjectResponseDTO {
     )
     private Instant createdAt;
 
+    // Linked Render backend service (Backend Integration), null when not linked.
+    private String renderServiceId;
+    private String renderServiceName;
+    private String renderServiceUrl;
+
     // OWNER, EDITOR or VIEWER for the requesting user.
     private String role = "OWNER";
 
@@ -65,8 +70,16 @@ public class ProjectResponseDTO {
 
         dto.createdAt = project.getCreatedAt();
 
+        dto.renderServiceId = project.getRenderServiceId();
+        dto.renderServiceName = project.getRenderServiceName();
+        dto.renderServiceUrl = project.getRenderServiceUrl();
+
         return dto;
     }
+
+    public String getRenderServiceId() { return renderServiceId; }
+    public String getRenderServiceName() { return renderServiceName; }
+    public String getRenderServiceUrl() { return renderServiceUrl; }
 
     public Long getId() {
         return id;

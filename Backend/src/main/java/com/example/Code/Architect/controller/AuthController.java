@@ -36,9 +36,11 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<Map<String, String>> register(
+    public ResponseEntity<Map<String, Object>> register(
             @Valid @RequestBody RegisterRequest request) {
-        return ResponseEntity.ok(Map.of("message", userService.registerUser(request)));
+        String message = userService.registerUser(request);
+        return ResponseEntity.ok(Map.of("message", message,
+                "verificationRequired", userService.isVerificationRequired()));
     }
 
     // Returns the JWT as a string, or {twoFactorRequired, challengeToken}.

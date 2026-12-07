@@ -1,6 +1,9 @@
 
 package com.example.Code.Architect.service.impl;
 
+import com.example.Code.Architect.entity.DeploymentRecord;
+import com.example.Code.Architect.service.DeploymentRecordService;
+
 import com.example.Code.Architect.constants.ProjectStatus;
 import com.example.Code.Architect.dto.request.VercelDeployRequest;
 import com.example.Code.Architect.dto.request.VercelStatusRequest;
@@ -36,15 +39,18 @@ public class VercelIntegrationServiceImpl
     private final RestClient restClient;
     private final RestClient githubClient;
     private final com.example.Code.Architect.service.DeploymentAlertService alertService;
+    private final com.example.Code.Architect.service.DeploymentRecordService recordService;
 
     public VercelIntegrationServiceImpl(
             ProjectRepository projectRepository,
             GeneratedFileRepository generatedFileRepository,
             CurrentUserProvider currentUserProvider,
             UserCredentialsService credentialsService,
-            com.example.Code.Architect.service.DeploymentAlertService alertService) {
+            com.example.Code.Architect.service.DeploymentAlertService alertService,
+            com.example.Code.Architect.service.DeploymentRecordService recordService) {
 
         this.alertService = alertService;
+        this.recordService = recordService;
         this.projectRepository = projectRepository;
         this.generatedFileRepository = generatedFileRepository;
         this.currentUserProvider = currentUserProvider;
@@ -192,6 +198,11 @@ public class VercelIntegrationServiceImpl
             updateDeploymentLifecycle(project, readyState, deploymentUrl);
             projectRepository.save(project);
 
+            recordService.record(projectId, userId, DeploymentRecord.VERCEL, deploymentId, deploymentUrl,
+                    readyState != null ? readyState : deploymentStatus, branch, null, null,
+                    getText(deploymentResponse, "errorMessage"),
+                    DeploymentRecordService.parseTime(deploymentResponse.get("createdAt")));
+
             return new VercelDeploymentResponse(
                     deploymentId,
                     projectName,
@@ -273,6 +284,16 @@ public class VercelIntegrationServiceImpl
 
             String before = project.getVercelStatus();
 
+            Object statusMeta = response.get("meta");
+            Map<?, ?> meta = statusMeta instanceof Map<?, ?> m ? m : Map.of();
+            recordService.record(projectId, userId, DeploymentRecord.VERCEL, deploymentId, url,
+                    readyState != null ? readyState : status,
+                    meta.get("githubCommitRef") == null ? null : String.valueOf(meta.get("githubCommitRef")),
+                    meta.get("githubCommitSha") == null ? null : String.valueOf(meta.get("githubCommitSha")),
+                    meta.get("githubCommitMessage") == null ? null : String.valueOf(meta.get("githubCommitMessage")),
+                    getText(response, "errorMessage"),
+                    DeploymentRecordService.parseTime(response.get("createdAt")));
+
             // Update overall and Vercel statuses.
             updateDeploymentLifecycle(
                     project,
@@ -344,6 +365,14 @@ public class VercelIntegrationServiceImpl
                         row.put("commitSha", m.get("githubCommitSha"));
                     }
                     result.add(row);
+                    recordService.record(projectId, currentUserProvider.getCurrentUserId(), DeploymentRecord.VERCEL,
+                            row.get("id") == null ? null : String.valueOf(row.get("id")),
+                            (String) row.get("url"),
+                            row.get("state") == null ? null : String.valueOf(row.get("state")),
+                            row.get("commitRef") == null ? null : String.valueOf(row.get("commitRef")),
+                            row.get("commitSha") == null ? null : String.valueOf(row.get("commitSha")),
+                            row.get("commitMessage") == null ? null : String.valueOf(row.get("commitMessage")),
+                            null, DeploymentRecordService.parseTime(row.get("createdAt")));
                 }
             }
             return result;

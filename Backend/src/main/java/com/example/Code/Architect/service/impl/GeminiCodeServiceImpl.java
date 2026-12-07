@@ -34,6 +34,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import com.example.Code.Architect.util.GeneratedProjectSupport;
 
 @Service
 public class GeminiCodeServiceImpl implements GeminiCodeService {
@@ -81,15 +85,45 @@ public class GeminiCodeServiceImpl implements GeminiCodeService {
             """;
 
 
+    // One auth contract for every generated app with accounts, so the frontend
+    // services always match the backend endpoints and token format.
+    private static final String AUTH_CONTRACT = """
+            AUTHENTICATION CONTRACT (mandatory: this application has user accounts;
+            the frontend and backend MUST match it exactly):
+            Backend REST endpoints, JSON bodies:
+            - POST /api/auth/register  {"name","email","password"} -> 201 {"token","user":{"id","name","email","role"}}
+            - POST /api/auth/login     {"email","password"} -> 200 {"token","user":{"id","name","email","role"}}
+            - GET  /api/auth/me        (Authorization: Bearer <token>) -> 200 {"id","name","email","role"}
+            - POST /api/auth/logout    -> 204 (stateless; the client discards the token)
+            - Errors are {"message":"..."}: 400 validation, 401 bad credentials or missing/invalid
+              token, 409 email already registered. Passwords hashed with BCrypt. JWT secret read
+              from an environment variable. Every non-auth API route requires the Bearer token.
+            React frontend files (exact paths under the frontend root, all required):
+            - src/services/api.js: axios instance; baseURL = import.meta.env.VITE_API_URL with the
+              backend's documented local URL as fallback; adds Authorization: Bearer <token> from
+              localStorage key "token"; on a 401 response removes the token.
+            - src/services/authService.js: register, login, me, logout calling exactly the endpoints above.
+            - src/context/AuthContext.jsx: exports AuthProvider and useAuth(); state {user, token,
+              loading}; login/register save "token" in localStorage and set user; logout clears
+              both; on start, when a token exists, calls me() to restore the user.
+            - src/components/ProtectedRoute.jsx: shows a loader while loading, redirects to /login
+              when there is no user, otherwise renders its children.
+            - src/pages/Login.jsx and src/pages/Register.jsx use useAuth(), never axios directly.
+            - src/main.jsx wraps <App/> in <BrowserRouter> and <AuthProvider>.
+            """;
+
+    private static final Pattern AUTH_HINT = Pattern.compile(
+            "(?i)\\b(auth\\w*|log ?in|sign ?(in|up)|register\\w*|accounts?|users?|jwt|roles?|admin|password)\\b");
+
     @Value("${codearchitect.gemini.mock-enabled:false}")
     private boolean mockEnabled;
 
-    @Value("${codearchitect.gemini.model:gemini-2.5-flash}")
+    @Value("${codearchitect.gemini.model:gemini-flash-latest}")
     private String model;
 
     // Comma-separated fallback models. They are tried after retryable API
     // failures and after a RECITATION response plus one revised-prompt retry.
-    @Value("${codearchitect.gemini.fallback-models:gemini-2.5-flash-lite}")
+    @Value("${codearchitect.gemini.fallback-models:gemini-flash-lite-latest,gemini-2.5-flash-lite}")
     private String fallbackModels;
 
     @Value("${GEMINI_API_KEY:}")
@@ -124,7 +158,8 @@ public class GeminiCodeServiceImpl implements GeminiCodeService {
         JdkClientHttpRequestFactory requestFactory =
                 new JdkClientHttpRequestFactory(httpClient);
 
-        requestFactory.setReadTimeout(Duration.ofSeconds(60));
+        // Large JSON outputs from thinking models regularly take longer than 60s.
+        requestFactory.setReadTimeout(Duration.ofSeconds(240));
 
         this.restClient = RestClient.builder()
                 .requestFactory(requestFactory)
@@ -189,7 +224,7 @@ public class GeminiCodeServiceImpl implements GeminiCodeService {
 
         try {
 
-            String json = callGeminiRaw(analysisPrompt, 2048);
+            String json = callGeminiRaw(analysisPrompt, 8192);
 
             PromptAnalysisResponseDTO result =
                     objectMapper.readValue(
@@ -410,6 +445,23 @@ public class GeminiCodeServiceImpl implements GeminiCodeService {
         );
     }
 
+    /** Apps with accounts get the shared auth contract; plain sites get none. */
+    private boolean requiresAuth(Project project) {
+        String text = (project.getName() == null ? "" : project.getName()) + " "
+                + (project.getDescription() == null ? "" : project.getDescription());
+        return AUTH_HINT.matcher(text).find();
+    }
+
+    private List<String> getRequiredAuthPaths(String frontendRoot) {
+        return List.of(
+                frontendRoot + "src/services/api.js",
+                frontendRoot + "src/services/authService.js",
+                frontendRoot + "src/context/AuthContext.jsx",
+                frontendRoot + "src/components/ProtectedRoute.jsx",
+                frontendRoot + "src/pages/Login.jsx",
+                frontendRoot + "src/pages/Register.jsx");
+    }
+
     private String detectFrontendRoot(List<String> paths) {
         if (paths == null) {
             return "";
@@ -479,7 +531,7 @@ public class GeminiCodeServiceImpl implements GeminiCodeService {
                 errorLog
         );
 
-        String cleanJson = callGeminiRaw(prompt, 4096);
+        String cleanJson = callGeminiRaw(prompt, 16384);
 
         try {
 
@@ -533,7 +585,7 @@ public class GeminiCodeServiceImpl implements GeminiCodeService {
 
         ensureApiKeyPresent();
 
-        return callGeminiRaw(prompt, 16384);
+        return callGeminiRaw(prompt, 32768);
     }
 
     // =========================================================
@@ -611,10 +663,14 @@ public class GeminiCodeServiceImpl implements GeminiCodeService {
 
             // Apply mandatory structure rules at the planning stage so the
             // architecture blueprint includes the required framework files.
-            planningPrompt += "\n\n" + STANDARD_PROJECT_STRUCTURE_RULES;
+            boolean auth = requiresAuth(project);
+            String extraRules = STANDARD_PROJECT_STRUCTURE_RULES + (auth ? "\n" + AUTH_CONTRACT : "");
+            planningPrompt += "\n\n" + extraRules;
 
+            // Thinking tokens count against maxOutputTokens: a 4096 cap made the
+            // first (planning) call end in MAX_TOKENS for most real projects.
             String blueprintJson =
-                    callGeminiRaw(planningPrompt, 4096);
+                    callGeminiRaw(planningPrompt, 32768);
 
             JsonNode blueprint =
                     objectMapper.readTree(blueprintJson);
@@ -668,6 +724,13 @@ public class GeminiCodeServiceImpl implements GeminiCodeService {
                         allFilePaths.add(requiredPath);
                     }
                 }
+                if (auth) {
+                    for (String requiredPath : getRequiredAuthPaths(frontendRoot)) {
+                        if (uniquePaths.add(requiredPath)) {
+                            allFilePaths.add(requiredPath);
+                        }
+                    }
+                }
                 log.info("Enforced React/Vite mandatory files under '{}'.",
                         frontendRoot.isBlank() ? "project root" : frontendRoot);
             }
@@ -708,79 +771,16 @@ public class GeminiCodeServiceImpl implements GeminiCodeService {
                 log.info("Generating batch {} with {} files...",
                         batchNumber, currentBatch.size());
 
-                String batchPrompt = PromptBuilder.buildFileGenerationPrompt(
-                        project, config, blueprintJson, currentBatch
-                );
-
-                // Repeat the rules during file generation; planning instructions
-                // alone do not guarantee that generated files follow the structure.
-                batchPrompt += "\n\n" + STANDARD_PROJECT_STRUCTURE_RULES
-                        + "\nGenerate exactly these requested paths: "
-                        + String.join(", ", currentBatch);
-
-                String batchJson = callGeminiRaw(batchPrompt, 12288);
-                List<GeneratedFileDTO> batchFiles;
-
-                try {
-                    batchFiles = objectMapper.readValue(
-                            batchJson,
-                            new TypeReference<List<GeneratedFileDTO>>() {}
-                    );
-                } catch (Exception parseError) {
-                    log.warn("Batch {} JSON parsing failed; attempting one repair.",
-                            batchNumber, parseError);
-
-                    String repairPrompt = PromptBuilder.buildRepairPrompt(
-                            batchJson, parseError.getMessage()
-                    );
-                    String repairedJson = callGeminiRaw(repairPrompt, 12288);
-                    batchFiles = objectMapper.readValue(
-                            repairedJson,
-                            new TypeReference<List<GeneratedFileDTO>>() {}
-                    );
-                }
-
-                if (batchFiles == null || batchFiles.isEmpty()) {
-                    throw new IllegalStateException(
-                            "Gemini returned no files for batch " + batchNumber);
-                }
-
-                Set<String> expectedPaths = new HashSet<>(currentBatch);
-                Set<String> returnedPaths = new HashSet<>();
-
+                List<GeneratedFileDTO> batchFiles = generateBatch(project, config, blueprintJson,
+                        currentBatch, batchNumber, extraRules, null);
                 for (GeneratedFileDTO file : batchFiles) {
-                    if (file == null || file.getFilePath() == null ||
-                            file.getFilePath().isBlank()) {
+                    if (!generatedPaths.add(file.getFilePath().trim())) {
                         throw new IllegalStateException(
-                                "Gemini returned a file without a valid filePath in batch "
-                                        + batchNumber);
-                    }
-
-                    String returnedPath = file.getFilePath().trim();
-                    if (!expectedPaths.contains(returnedPath)) {
-                        log.warn("Ignoring unexpected generated file: {}", returnedPath);
-                        continue;
-                    }
-                    if (file.getFileContent() == null ||
-                            file.getFileContent().isBlank()) {
-                        throw new IllegalStateException(
-                                "Gemini returned empty content for " + returnedPath);
-                    }
-                    if (!returnedPaths.add(returnedPath) ||
-                            !generatedPaths.add(returnedPath)) {
-                        throw new IllegalStateException(
-                                "Gemini returned a duplicate file: " + returnedPath);
+                                "Gemini returned a duplicate file: " + file.getFilePath());
                     }
                     generatedFiles.add(file);
                 }
-
-                Set<String> missingPaths = new HashSet<>(expectedPaths);
-                missingPaths.removeAll(returnedPaths);
-                if (!missingPaths.isEmpty()) {
-                    throw new IllegalStateException(
-                            "Gemini did not generate all requested files in batch "
-                                    + batchNumber + ". Missing: " + missingPaths);
-                }
+                Set<String> returnedPaths = new HashSet<>(currentBatch);
 
                 log.info("Batch {} completed. Generated {} files.",
                         batchNumber, returnedPaths.size());
@@ -789,6 +789,46 @@ public class GeminiCodeServiceImpl implements GeminiCodeService {
                         "Generated " + generatedFiles.size() + " of "
                                 + allFilePaths.size() + " files.");
             }
+
+            // Files that other generated files import but the blueprint forgot
+            // (a typical cause of blank previews and failed builds).
+            for (int round = 1; round <= 2; round++) {
+                Map<String, String> byPath = new LinkedHashMap<>();
+                generatedFiles.forEach(f -> byPath.put(f.getFilePath().trim(), f.getFileContent()));
+                Map<String, String> missing = GeneratedProjectSupport.unresolvedImports(byPath);
+                if (missing.isEmpty()) break;
+                List<String> repairPaths = new ArrayList<>(missing.keySet()).subList(0, Math.min(missing.size(), 9));
+                reportProgress(progressListener, "GENERATING_SOURCE_CODE", generatedFiles.size(),
+                        allFilePaths.size() + repairPaths.size(),
+                        "Generating " + repairPaths.size() + " imported files that were missing.");
+                StringBuilder context = new StringBuilder("These files are imported but do not exist yet. "
+                        + "Implement them so the importing code works unchanged:\n");
+                for (String path : repairPaths) {
+                    String importer = missing.get(path);
+                    context.append("- ").append(path).append(" (imported by ").append(importer).append(")\n");
+                }
+                for (String importer : new LinkedHashSet<>(missing.values())) {
+                    String code = byPath.get(importer);
+                    context.append("\n--- ").append(importer).append(" ---\n")
+                            .append(code.length() > 6000 ? code.substring(0, 6000) : code);
+                }
+                for (int i = 0; i < repairPaths.size(); i += BATCH_SIZE) {
+                    List<String> batch = new ArrayList<>(repairPaths.subList(i, Math.min(i + BATCH_SIZE, repairPaths.size())));
+                    for (GeneratedFileDTO file : generateBatch(project, config, blueprintJson, batch,
+                            -round, extraRules, context.toString())) {
+                        if (generatedPaths.add(file.getFilePath().trim())) {
+                            generatedFiles.add(file);
+                            allFilePaths.add(file.getFilePath().trim());
+                        }
+                    }
+                }
+            }
+
+            applyDeterministicFixes(generatedFiles);
+            allFilePaths.clear();
+            generatedFiles.forEach(f -> allFilePaths.add(f.getFilePath().trim()));
+            generatedPaths.clear();
+            generatedPaths.addAll(allFilePaths);
 
             if (generatedFiles.size() != allFilePaths.size()) {
                 throw new IllegalStateException(
@@ -836,6 +876,106 @@ public class GeminiCodeServiceImpl implements GeminiCodeService {
                     ex
             );
         }
+    }
+
+    /** Generates and validates one batch; extraContext is appended for repair batches. */
+    private List<GeneratedFileDTO> generateBatch(Project project, ProjectConfig config, String blueprintJson,
+                                                 List<String> currentBatch, int batchNumber,
+                                                 String extraRules, String extraContext) throws Exception {
+                String batchPrompt = PromptBuilder.buildFileGenerationPrompt(
+                        project, config, blueprintJson, currentBatch
+                );
+
+                // Repeat the rules during file generation; planning instructions
+                // alone do not guarantee that generated files follow the structure.
+                batchPrompt += "\n\n" + extraRules
+                        + (extraContext == null ? "" : "\n" + extraContext)
+                        + "\nGenerate exactly these requested paths: "
+                        + String.join(", ", currentBatch);
+
+                String batchJson = callGeminiRaw(batchPrompt, 32768);
+                List<GeneratedFileDTO> batchFiles;
+
+                try {
+                    batchFiles = objectMapper.readValue(
+                            batchJson,
+                            new TypeReference<List<GeneratedFileDTO>>() {}
+                    );
+                } catch (Exception parseError) {
+                    log.warn("Batch {} JSON parsing failed; attempting one repair.",
+                            batchNumber, parseError);
+
+                    String repairPrompt = PromptBuilder.buildRepairPrompt(
+                            batchJson, parseError.getMessage()
+                    );
+                    String repairedJson = callGeminiRaw(repairPrompt, 32768);
+                    batchFiles = objectMapper.readValue(
+                            repairedJson,
+                            new TypeReference<List<GeneratedFileDTO>>() {}
+                    );
+                }
+
+                if (batchFiles == null || batchFiles.isEmpty()) {
+                    throw new IllegalStateException(
+                            "Gemini returned no files for batch " + batchNumber);
+                }
+
+                Set<String> expectedPaths = new HashSet<>(currentBatch);
+                Set<String> returnedPaths = new HashSet<>();
+                List<GeneratedFileDTO> accepted = new ArrayList<>();
+
+                for (GeneratedFileDTO file : batchFiles) {
+                    if (file == null || file.getFilePath() == null ||
+                            file.getFilePath().isBlank()) {
+                        throw new IllegalStateException(
+                                "Gemini returned a file without a valid filePath in batch "
+                                        + batchNumber);
+                    }
+
+                    String returnedPath = file.getFilePath().trim();
+                    if (!expectedPaths.contains(returnedPath)) {
+                        log.warn("Ignoring unexpected generated file: {}", returnedPath);
+                        continue;
+                    }
+                    if (file.getFileContent() == null ||
+                            file.getFileContent().isBlank()) {
+                        throw new IllegalStateException(
+                                "Gemini returned empty content for " + returnedPath);
+                    }
+                    if (!returnedPaths.add(returnedPath)) {
+                        throw new IllegalStateException(
+                                "Gemini returned a duplicate file: " + returnedPath);
+                    }
+                    file.setFilePath(returnedPath);
+                    accepted.add(file);
+                }
+
+                Set<String> missingPaths = new HashSet<>(expectedPaths);
+                missingPaths.removeAll(returnedPaths);
+                if (!missingPaths.isEmpty()) {
+                    throw new IllegalStateException(
+                            "Gemini did not generate all requested files in batch "
+                                    + batchNumber + ". Missing: " + missingPaths);
+                }
+
+        return accepted;
+    }
+
+    /** Maven Wrapper/Dockerfile for Spring Boot, safe and complete package.json files. */
+    private void applyDeterministicFixes(List<GeneratedFileDTO> generatedFiles) {
+        Map<String, String> byPath = new LinkedHashMap<>();
+        generatedFiles.forEach(f -> byPath.put(f.getFilePath().trim(), f.getFileContent()));
+        for (GeneratedFileDTO file : generatedFiles) {
+            String path = file.getFilePath().trim();
+            if (path.equals("package.json") || path.endsWith("/package.json")) {
+                String fixed = GeneratedProjectSupport.fixPackageJson(path, byPath);
+                if (fixed != null) {
+                    file.setFileContent(fixed);
+                    byPath.put(path, fixed);
+                }
+            }
+        }
+        generatedFiles.addAll(GeneratedProjectSupport.missingBackendFiles(byPath));
     }
 
     // =========================================================
@@ -898,6 +1038,20 @@ public class GeminiCodeServiceImpl implements GeminiCodeService {
                             candidateModel, ex.getMessage());
                 }
             }
+        }
+
+        // Every configured model was retired or unknown (HTTP 404): ask the API which
+        // models this key can use and try the first Flash model it offers.
+        if (!failures.isEmpty() && failures.stream().allMatch(failure -> failure.contains("HTTP 404"))) {
+            String discovered = discoverAvailableModel(modelsToTry);
+            if (discovered != null) {
+                log.warn("Configured Gemini models {} are unavailable; using discovered model '{}'. Set GEMINI_MODEL to keep it.",
+                        modelsToTry, discovered);
+                return callGeminiWithModel(prompt, maxOutputTokens, discovered);
+            }
+            throw new IllegalStateException("Gemini model not found (HTTP 404) for " + modelsToTry
+                    + ". Set GEMINI_MODEL / GEMINI_FALLBACK_MODELS to a model your API key can use "
+                    + "(see https://ai.google.dev/gemini-api/docs/models).");
         }
 
         if (failures.stream().anyMatch(failure -> failure.contains("HTTP 429"))) {
@@ -1037,6 +1191,11 @@ public class GeminiCodeServiceImpl implements GeminiCodeService {
                             "The Gemini API key was rejected (HTTP " + status + "). "
                                     + "Add a valid Gemini API key to continue.");
                 }
+                if (status == 404) {
+                    // Retired or misspelled model id: the next configured model may work.
+                    throw new FallbackEligibleGeminiException(
+                            "HTTP 404 model '" + candidateModel + "' not found", ex);
+                }
                 if (!retryable) {
                     throw new IllegalStateException(
                             "Gemini API error (" + status + "): " + ex.getStatusText()
@@ -1080,6 +1239,35 @@ public class GeminiCodeServiceImpl implements GeminiCodeService {
         }
         throw new FallbackEligibleGeminiException(
                 "Model '" + candidateModel + "' failed after retries.");
+    }
+
+    /** Returns the first generateContent-capable Flash model the key can use, or null. */
+    private String discoverAvailableModel(List<String> alreadyTried) {
+        try {
+            String body = restClient.get()
+                    .uri("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200")
+                    .header("x-goog-api-key", resolveApiKey())
+                    .retrieve()
+                    .body(String.class);
+            List<String> candidates = new ArrayList<>();
+            for (JsonNode m : objectMapper.readTree(body).path("models")) {
+                String name = m.path("name").asText("").replaceFirst("^models/", "");
+                boolean generates = false;
+                for (JsonNode method : m.path("supportedGenerationMethods")) {
+                    generates |= "generateContent".equals(method.asText());
+                }
+                if (generates && name.contains("flash") && !name.contains("image")
+                        && !name.contains("tts") && !name.contains("live") && !alreadyTried.contains(name)) {
+                    candidates.add(name);
+                }
+            }
+            // Prefer stable ids over previews/experiments.
+            return candidates.stream().filter(n -> !n.contains("preview") && !n.contains("exp"))
+                    .findFirst().orElse(candidates.isEmpty() ? null : candidates.get(0));
+        } catch (Exception ex) {
+            log.warn("Could not list Gemini models: {}", ex.getMessage());
+            return null;
+        }
     }
 
     private static class FallbackEligibleGeminiException extends RuntimeException {

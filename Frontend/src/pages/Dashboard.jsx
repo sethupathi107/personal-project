@@ -1,5 +1,6 @@
 
-import { credentialApi } from "../services/api";
+import { credentialApi, profileApi } from "../services/api";
+import "./DashboardOnboarding.css";
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -116,6 +117,11 @@ export default function Dashboard() {
 
   const [message, setMessage] = useState("");
 
+  // The profile (real name) loads after mount; don't let the setup form keep the email-prefix placeholder.
+  useEffect(() => {
+    if (user?.name) setForm(prev => ({ ...prev, fullName: user.name }));
+  }, [user?.name]);
+
   // Update form fields
   const updateField = (e) => {
     setForm({
@@ -136,11 +142,9 @@ export default function Dashboard() {
   const completeSetup = async (e) => {
     e.preventDefault();
 
+    // Only the name is required; each integration can be connected later in Settings.
     const requiredFields = [
-      ["fullName", "full name"],
-      ["geminiKey", "Gemini API key"],
-      ["githubToken", "GitHub personal access token"],
-      ["vercelToken", "Vercel access token"]
+      ["fullName", "full name"]
     ];
 
     const missingField = requiredFields.find(
@@ -169,7 +173,10 @@ export default function Dashboard() {
         vercelToken: form.vercelToken.trim()
       };
 
-      await credentialApi.save(credentials);
+      await profileApi.update({ name: form.fullName.trim() });
+      if (credentials.geminiKey || credentials.githubToken || credentials.vercelToken) {
+        await credentialApi.save(credentials);
+      }
 
       const updatedUser = {
         ...user,
@@ -287,7 +294,7 @@ const completedProjects = projects.filter(project => {
   ) => (
     <div className="onboarding-field">
       <label htmlFor={`onboarding-${name}`}>
-        {label} <span aria-hidden="true">*</span>
+        {label} <small>(optional)</small>
       </label>
 
       <div className="onboarding-password">
@@ -299,7 +306,6 @@ const completedProjects = projects.filter(project => {
           onChange={updateField}
           placeholder={placeholder}
           autoComplete="off"
-          required
         />
 
         <button
@@ -565,7 +571,7 @@ const completedProjects = projects.filter(project => {
                 <div>
                   <span className="onboarding-kicker">ONE-TIME SETUP</span>
                   <h1>Complete Workspace Setup</h1>
-                  <p>Provide the following details to continue. All fields are required except your profile photo.</p>
+                  <p>Add your name to continue. Integrations are optional — you can connect them later in Settings.</p>
                 </div>
               </header>
 
@@ -635,6 +641,17 @@ const completedProjects = projects.filter(project => {
               </div>
 
               {message && <p className="onboarding-message" role="alert">{message}</p>}
+
+              <button
+                className="onboarding-skip"
+                type="button"
+                onClick={() => {
+                  sessionStorage.removeItem("ca_onboarding_pending_email");
+                  setShowSetup(false);
+                }}
+              >
+                Skip for now
+              </button>
 
               <button className="onboarding-submit" type="submit" disabled={savingSetup}>
                 {savingSetup ? "Saving Workspace..." : "Complete Workspace Setup"}

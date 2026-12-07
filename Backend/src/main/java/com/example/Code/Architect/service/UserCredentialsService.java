@@ -39,6 +39,15 @@ public class UserCredentialsService {
             String geminiKey,
             String githubToken,
             String vercelToken) {
+        return saveCredentials(geminiKey, githubToken, vercelToken, null);
+    }
+
+    @Transactional
+    public Map<String, Boolean> saveCredentials(
+            String geminiKey,
+            String githubToken,
+            String vercelToken,
+            String renderApiKey) {
 
         Long userId = currentUserProvider.getCurrentUserId();
 
@@ -70,6 +79,11 @@ public class UserCredentialsService {
                     encryptionService.encrypt(vercelToken.trim()));
         }
 
+        if (hasValue(renderApiKey)) {
+            credentials.setRenderApiKey(
+                    encryptionService.encrypt(renderApiKey.trim()));
+        }
+
         credentialsRepository.save(credentials);
 
         return getConnectionStatus(credentials);
@@ -88,6 +102,7 @@ public class UserCredentialsService {
                     status.put("gemini", false);
                     status.put("github", false);
                     status.put("vercel", false);
+                    status.put("render", false);
                     return status;
                 });
     }
@@ -105,6 +120,9 @@ public class UserCredentialsService {
 
         status.put("vercel",
                 hasValue(credentials.getVercelToken()));
+
+        status.put("render",
+                hasValue(credentials.getRenderApiKey()));
 
         return status;
     }
@@ -127,6 +145,12 @@ public class UserCredentialsService {
                 userId, CredentialType.VERCEL);
     }
 
+    @Transactional(readOnly = true)
+    public String getRenderApiKey(Long userId) {
+        return getDecryptedCredential(
+                userId, CredentialType.RENDER);
+    }
+
     private String getDecryptedCredential(
             Long userId, CredentialType type) {
 
@@ -140,6 +164,7 @@ public class UserCredentialsService {
             case GEMINI -> credentials.getGeminiApiKey();
             case GITHUB -> credentials.getGithubToken();
             case VERCEL -> credentials.getVercelToken();
+            case RENDER -> credentials.getRenderApiKey();
         };
 
         if (!hasValue(encryptedValue)) {
@@ -155,6 +180,6 @@ public class UserCredentialsService {
     }
 
     private enum CredentialType {
-        GEMINI, GITHUB, VERCEL
+        GEMINI, GITHUB, VERCEL, RENDER
     }
 }

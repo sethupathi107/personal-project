@@ -54,7 +54,7 @@ public class GlobalExceptionHandler {
             if (cause instanceof AiLimitException limit) return handleAiLimit(limit);
         }
         String msg = ex.getMessage() != null ? ex.getMessage() : "Invalid operation state";
-        if (msg.contains("Gemini") || msg.contains("GitHub") || msg.contains("Vercel")) {
+        if (msg.contains("Gemini") || msg.contains("GitHub") || msg.contains("Vercel") || msg.contains("Render API")) {
             return new ResponseEntity<>(new ApiErrorResponse(msg, "ERR_EXTERNAL_API"), HttpStatus.BAD_GATEWAY);
         }
         return new ResponseEntity<>(new ApiErrorResponse(msg, "ERR_CONFLICT"), HttpStatus.CONFLICT);
